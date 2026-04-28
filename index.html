@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="ca">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>M'organitzo 🌸 Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { background: #fff5f8; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; padding-bottom: 50px; color: #4a4a4a; }
+        .glass { background: white; border-radius: 20px; padding: 15px; margin: 10px; box-shadow: 0 4px 15px rgba(255, 182, 193, 0.2); border: 1px solid #ffe4e9; }
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; background: #ffe4e9; border: 1px solid #ffe4e9; border-radius: 10px; overflow: hidden; }
+        .calendar-day { background: white; min-height: 40px; padding: 5px; font-size: 10px; cursor: pointer; }
+        .calendar-day:hover { background: #fff0f3; }
+        .has-event { background: #ffd1dc !important; font-weight: bold; }
+        .pink-btn { background: #ff9a9e; color: white; border-radius: 12px; padding: 10px; font-weight: bold; transition: 0.2s; }
+        .pink-btn:active { transform: scale(0.95); }
+        .timer-display { font-family: monospace; font-size: 3rem; font-weight: bold; color: #ff7479; text-shadow: 2px 2px #fff0f3; }
+    </style>
+</head>
+<body>
+
+    <div class="p-4 text-center">
+        <h1 class="text-2xl font-bold text-pink-500 italic">M'organitzo 🌸</h1>
+    </div>
+
+    <div class="glass">
+        <h2 class="text-xs font-bold text-pink-400 mb-2 uppercase">📅 Calendari d'Exàmens</h2>
+        <div id="monthDisplay" class="text-center font-bold mb-2 text-pink-600 text-sm"></div>
+        <div class="calendar-grid" id="calendar">
+            </div>
+        <div id="eventDetails" class="mt-3 text-[11px] text-gray-500 italic">Clica un dia per veure o afegir exàmens.</div>
+    </div>
+
+    <div class="glass text-center">
+        <h2 class="text-xs font-bold text-pink-400 mb-2 uppercase">⏳ Temporitzador</h2>
+        <div class="timer-display" id="timer">25:00</div>
+        <div class="flex gap-2 mt-3">
+            <input type="number" id="manualMins" placeholder="Min" class="w-16 p-2 rounded-lg border border-pink-100 text-center text-sm">
+            <button onclick="startT()" class="flex-1 bg-green-400 text-white font-bold rounded-lg py-2 text-xs">INICI</button>
+            <button onclick="pauseT()" class="flex-1 bg-yellow-400 text-white font-bold rounded-lg py-2 text-xs">PAUSA</button>
+            <button onclick="resetT()" class="flex-1 bg-red-400 text-white font-bold rounded-lg py-2 text-xs">RESET</button>
+        </div>
+    </div>
+
+    <div class="glass">
+        <div class="flex justify-between items-center mb-2">
+            <h2 class="text-xs font-bold text-pink-400 uppercase">💬 Conversa: <span id="currentConv" class="text-gray-400">Gral</span></h2>
+            <button onclick="newConv()" class="text-[10px] bg-pink-50 text-pink-500 px-2 py-1 rounded-lg border border-pink-100">+ NOVA</button>
+        </div>
+        <textarea id="notes" class="w-full bg-pink-50/20 border-none rounded-xl p-3 text-sm outline-none" rows="4" placeholder="Copia els teus apunts fiables aquí..."></textarea>
+        <button onclick="askLucy()" class="w-full mt-3 pink-btn shadow-lg">PREGUNTA A LA LUCY IA 🚀</button>
+    </div>
+
+    <script>
+        // --- LÒGICA CALENDARI ---
+        let events = JSON.parse(localStorage.getItem('myEvents')) || {};
+        const cal = document.getElementById('calendar');
+        const monthNames = ["Gener", "Febrer", "Març", "Abril", "Maig", "Juny", "Juliol", "Agost", "Setembre", "Octubre", "Novembre", "Desembre"];
+        const now = new Date();
+        
+        function renderCalendar() {
+            cal.innerHTML = "";
+            document.getElementById('monthDisplay').innerText = monthNames[now.getMonth()] + " " + now.getFullYear();
+            const firstDay = new Date(now.getFullYear(), now.getMonth(), 1).getDay();
+            const daysInMonth = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
+
+            for(let i=0; i<(firstDay === 0 ? 6 : firstDay-1); i++) cal.innerHTML += `<div></div>`;
+            for(let d=1; d<=daysInMonth; d++) {
+                let dateKey = `${now.getFullYear()}-${now.getMonth()}-${d}`;
+                let hasEv = events[dateKey] ? 'has-event' : '';
+                cal.innerHTML += `<div class="calendar-day ${hasEv}" onclick="addEvent('${dateKey}')">${d}</div>`;
+            }
+        }
+        function addEvent(key) {
+            let val = prompt("Què tens aquest dia? (Exàmens, deures...)", events[key] || "");
+            if(val !== null) {
+                if(val === "") delete events[key];
+                else events[key] = val;
+                localStorage.setItem('myEvents', JSON.stringify(events));
+                renderCalendar();
+            }
+        }
+
+        // --- LÒGICA TEMPORITZADOR ---
+        let timeLeft = 1500;
+        let timerId = null;
+        const display = document.getElementById('timer');
+
+        function updateDisplay() {
+            let m = Math.floor(timeLeft / 60);
+            let s = timeLeft % 60;
+            display.innerText = `${m}:${s < 10 ? '0' : ''}${s}`;
+        }
+        function startT() {
+            if(timerId) return;
+            const manual = document.getElementById('manualMins').value;
+            if(manual && timeLeft === 1500) timeLeft = manual * 60;
+            timerId = setInterval(() => {
+                if(timeLeft > 0) { timeLeft--; updateDisplay(); }
+                else { clearInterval(timerId); alert("Sessió acabada! 🥋"); }
+            }, 1000);
+        }
+        function pauseT() { clearInterval(timerId); timerId = null; }
+        function resetT() { pauseT(); timeLeft = 1500; updateDisplay(); }
+
+        // --- LÒGICA IA ---
+        function newConv() {
+            let n = prompt("Nom de l'assignatura:");
+            if(n) { document.getElementById('currentConv').innerText = n; document.getElementById('notes').value = ""; }
+        }
+        function askLucy() {
+            const txt = document.getElementById('notes').value;
+            const evString = JSON.stringify(events);
+            const prompt = `Actua com la Lucy. Basant-te NOMÉS en aquestes fonts fiables: "${txt}". També mira el meu calendari: ${evString}. Organitza'm l'estudi i resol els dubtes.`;
+            window.open("https://gemini.google.com/app?prompt=" + encodeURIComponent(prompt), "_blank");
+        }
+
+        renderCalendar();
+    </script>
+</body>
+</html>
